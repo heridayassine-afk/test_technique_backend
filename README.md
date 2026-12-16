@@ -1,12 +1,12 @@
 ## MAIIA - Backend Technical Test
 
 ## Pre-Requisites
-- <span style="color:orange">Java 11</span>
-- Gradle
+- <span style="color:orange">Java 21</span>
+- Gradle (provided by the wrapper, `./gradlew`)
 - npm/yarn
 
 ## Backend
-The backend is a SpringBoot project using `Gradle`. You can open it in your favorite IDE and run it as a SpringBoot app through <span style="color:orange">Java 11</span>.
+The backend is a SpringBoot project using `Gradle`. You can open it in your favorite IDE and run it as a SpringBoot app through <span style="color:orange">Java 21</span>.
 
 You can also run it through your CLI
 
@@ -20,6 +20,11 @@ If you want to run unit tests in CLI :
 ```bash
 ./gradlew test
 ```
+
+Once the app is running:
+- API documentation (Swagger UI): http://localhost:8080/swagger-ui/index.html
+- OpenAPI specification: http://localhost:8080/v3/api-docs
+- H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:maiia`, user `sa`, password `password`)
 
 ## Frontend
 First, you need to `cd` into the right folder

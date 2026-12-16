@@ -1,6 +1,6 @@
 package com.maiia.pro;
 
-import com.github.javafaker.Faker;
+import net.datafaker.Faker;
 import com.maiia.pro.entity.Appointment;
 import com.maiia.pro.entity.Practitioner;
 import com.maiia.pro.entity.TimeSlot;
