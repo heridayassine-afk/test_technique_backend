@@ -5,7 +5,7 @@ import com.maiia.pro.entity.Availability;
 import java.time.LocalDateTime;
 
 /**
- * A bookable availability as the API returns it. Same fields as the entity, which stays internal.
+ * A bookable availability as the API returns it.
  */
 public record AvailabilityResponse(Integer id, Integer practitionerId, LocalDateTime startDate, LocalDateTime endDate) {
 

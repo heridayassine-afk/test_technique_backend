@@ -2,15 +2,15 @@ package com.maiia.pro.service;
 
 import com.maiia.pro.entity.Patient;
 import com.maiia.pro.repository.PatientRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class ProPatientService {
-    @Autowired
-    private PatientRepository patientRepository;
+    private final PatientRepository patientRepository;
 
     public Patient find(Integer patientId) {
         return patientRepository.findById(patientId).orElseThrow();

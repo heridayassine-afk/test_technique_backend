@@ -185,7 +185,7 @@ class AvailabilityCalculatorTest {
         assertAvailabilities("11:00-11:15", "11:15-11:30", "11:30-11:45", "11:45-12:00");
     }
 
-    // --- invalid periods (BR-07) ---
+    // --- invalid periods ---
 
     @Test
     void timeSlotEndingBeforeItStartsIsRejected() {

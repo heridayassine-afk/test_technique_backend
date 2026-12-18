@@ -5,7 +5,7 @@ import com.maiia.pro.entity.Patient;
 import java.time.LocalDate;
 
 /**
- * A patient as the API returns it. Same fields as the entity, which stays internal.
+ * A patient as the API returns it.
  */
 public record PatientResponse(Integer id, String firstName, String lastName, LocalDate birthDate) {
 

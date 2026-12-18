@@ -17,20 +17,18 @@ How to run it: see the [README](../README.md).
 
 ## 1. Overview
 
-A practitioner declares working hours (`TimeSlot`). The API splits them into bookable availabilities (`Availability`), leaving out existing appointments (`Appointment`). A patient books one of these availabilities.
+A practitioner declares time slots (`TimeSlot`): the periods during which they work. The API splits them into bookable availabilities (`Availability`), leaving out existing appointments (`Appointment`). A patient books one of these availabilities.
 
 ```mermaid
 flowchart LR
-    A[Working hours<br/>TimeSlot] -->|split| B[Availability]
+    A[Time slot<br/>TimeSlot] -->|split| B[Availability]
     B -->|booking removes it| C[Appointment]
     C -->|left out at generation| B
 ```
 
 Stack: Java 21, Spring Boot 4.2 (Web MVC, Data JPA), in-memory H2, Lombok, springdoc-openapi; client in Next.js 10 (Node.js 16).
 
-The delivered project ran on Java 11, Spring Boot 2.4 and Gradle 6.7, which no longer start on a current JDK. It was upgraded (Gradle 9.9.4, `javax` → `jakarta`, Springfox → springdoc, JavaFaker → Datafaker), with the same reference test results before and after.
-
-At startup, `CommandLineStartupRunner` creates 5 patients and 5 practitioners with working hours in February 2021, then generates their availabilities. It also runs during integration tests.
+At startup, `CommandLineStartupRunner` creates 5 patients and 5 practitioners with time slots in February 2021, then generates their availabilities. It also runs during integration tests.
 
 ---
 
@@ -82,7 +80,8 @@ erDiagram
     }
 ```
 
-- **Availabilities are derived data**: they are recomputed from working hours and appointments, never entered.
+- A **time slot** is a period during which a practitioner works; an **availability** is a bookable part of it, of the configured duration.
+- **Availabilities are derived data**: they are recomputed from time slots and appointments, never entered.
 - Associations are plain identifiers (`practitionerId`, `patientId`), not JPA relations: the database does not check them.
 - Dates are `LocalDateTime` without time zone. Periods are half-open: `[startDate, endDate)`.
 
@@ -100,7 +99,7 @@ JSON, dates in ISO 8601 (`2021-02-08T08:00:00`). Interactive documentation: `/sw
 | `GET` | `/appointments` | List appointments | Available |
 | `GET` | `/appointments/{practitionerId}` | Appointments of a practitioner | Available |
 | `POST` | `/appointments` | Book an availability (see below) | Available |
-| `GET` | `/timeslots` | List working hours; `?practitionerId={id}` keeps those of one practitioner | Available |
+| `GET` | `/timeslots` | List time slots; `?practitionerId={id}` keeps those of one practitioner | Available |
 
 ### Booking: `POST /appointments`
 
@@ -117,8 +116,6 @@ Body sent by the client (the dates of the chosen availability):
 3. that availability is deleted, and only that one: the other availabilities are not recomputed;
 4. the appointment is stored and returned.
 
-The delete returns the number of rows removed. If it is 0, another booking took the availability after it was read, and the request is refused. With two threads booking the same availability 50 times, this check gave 0 double bookings; without it, 47 of 50 were double-booked (temporary test, not kept).
-
 | Case | Response |
 |---|---|
 | Booked | `201` with the appointment (`id`, `practitionerId`, `patientId`, `startDate`, `endDate`) |
@@ -132,7 +129,7 @@ The `409` and `404` errors follow RFC 9457 (`ProblemDetail`): `{"title": "Confli
 
 ## 5. Business rules
 
-`ProAvailabilityService.generateAvailabilities(practitionerId)` reads the practitioner's working hours and appointments, has `AvailabilityCalculator` compute the availabilities, then replaces the stored ones. Everything is computed before the first write, so a rejected generation keeps the previous availabilities.
+`ProAvailabilityService.generateAvailabilities(practitionerId)` reads the practitioner's time slots and appointments, has `AvailabilityCalculator` compute the availabilities, then replaces the stored ones. Everything is computed before the first write, so a rejected generation keeps the previous availabilities.
 
 Algorithm: time slots are sorted by start, appointments are merged into busy periods. A single cursor, which never goes back, walks through each time slot: the candidate is `[cursor, cursor + duration)`; if a busy period overlaps it, the cursor jumps to the end of that period, otherwise the availability is kept and the cursor moves to its end. It always terminates: each step keeps an availability or consumes a busy period.
 
@@ -140,15 +137,15 @@ The subject states no rule: its instructions point to `ProAvailabilityServiceTes
 
 | Ref. | Rule | Source |
 |---|---|---|
-| BR-01 | Working hours are split into consecutive availabilities of the configured duration (15 minutes by default). | Reference test `generateAvailabilities` |
+| BR-01 | Time slots are split into consecutive availabilities of the configured duration (15 minutes by default). | Reference test `generateAvailabilities` |
 | BR-02 | An availability never overlaps an appointment of the practitioner. | Reference tests with appointments (an appointment ending at 11:15 leaves 11:15 free) |
 | BR-03 | When an appointment interrupts the split, it resumes at the end of the appointment, not at the next quarter hour. | Reference tests `generateOptimalAvailabilities…` |
-| BR-04 | An availability starts inside its working hours and always lasts the full duration, so the last one may end after them (up to 14 min). The next working hours start no earlier than the end of that availability. | The reference tests require a start at 11:50 and never read the end. *Design choice:* 11:50–12:05 rather than 11:50–12:00 |
+| BR-04 | An availability starts inside its time slot and always lasts the full duration, so the last one may end after it (up to 14 min). The next time slot starts no earlier than the end of that availability. | The reference tests require a start at 11:50 and never read the end. *Design choice:* 11:50–12:05 rather than 11:50–12:00 |
 | BR-05 | Generating again creates no duplicates: previous availabilities are deleted (one statement) and recomputed, in one transaction. | Reference test `checkAvailabilitiesAreNotDuplicated`. *Design choice:* delete then recompute |
-| BR-06 | Overlapping working hours of a practitioner are rejected (`OverlappingTimeSlotsException`). Adjacent ones are accepted. | *Design choice* |
-| BR-07 | Working hours or an appointment that do not end after they start are rejected (`InvalidPeriodException`). | *Design choice*: inconsistent data is reported rather than ignored |
+| BR-06 | Overlapping time slots of a practitioner are rejected (`OverlappingTimeSlotsException`). Adjacent ones are accepted. | *Design choice* |
+| BR-07 | A time slot or an appointment that does not end after it starts is rejected (`InvalidPeriodException`). | *Design choice*: inconsistent data is reported rather than ignored |
 
-Examples, for working hours from 11:00 to 12:00 (from the reference tests):
+Examples, for a time slot from 11:00 to 12:00 (from the reference tests):
 
 | Appointments | Availabilities | Rules |
 |---|---|---|
@@ -165,10 +162,10 @@ Examples, for working hours from 11:00 to 12:00 (from the reference tests):
 | Class | Type | Scope |
 |---|---|---|
 | `service/ProAvailabilityServiceTest` | Integration (H2) | **Reference specification, never modified** |
-| `service/AvailabilityCalculatorTest` | Unit (no Spring) | Computation rules and edge cases: several, overlapping or adjacent working hours, overflow, overlapping or consecutive appointments, invalid periods, duration |
+| `service/AvailabilityCalculatorTest` | Unit (no Spring) | Computation rules and edge cases: several, overlapping or adjacent time slots, overflow, overlapping or consecutive appointments, invalid periods, duration |
 | `service/ProAvailabilityServiceAdditionalTest` | Integration (H2) | What depends on the database: storage, regeneration, rejected generation keeps the previous availabilities, other practitioners, invalid appointment rejected end to end |
 | `service/ProAvailabilityDurationConfigurationTest` | Integration (own H2 database) | The duration comes from the configuration |
-| `repository/RequiredDatesTest` | Integration (H2) | Working hours and appointments without dates cannot be stored |
+| `repository/RequiredDatesTest` | Integration (H2) | Time slots and appointments without dates cannot be stored |
 | `controller/ProAppointmentControllerTest` | HTTP (MockMvc, H2) | Booking: 201 and only the booked availability removed, 409 cases, 404 unknown patient, 400 missing field, JSON of the `GET /appointments` endpoints |
 | `controller/ProTimeSlotControllerTest` | HTTP (MockMvc, H2) | `GET /timeslots`, with and without `practitionerId` |
 | `controller/ProAvailabilityControllerTest` | HTTP (MockMvc, H2) | JSON of `GET /availabilities` |
@@ -183,17 +180,14 @@ Examples, for working hours from 11:00 to 12:00 (from the reference tests):
 | Limitation | Impact |
 |---|---|
 | The client never loads existing appointments | Only appointments created during the session are shown |
-| The last availability may end after its working hours (BR-04) | A booking may run into a break, by up to 14 min |
+| The last availability may end after its time slot (BR-04) | A booking may run into a break, by up to 14 min |
 | Client: the availability buttons have no `type="button"` (`AvailabilityField.tsx`) | Clicking an availability submits the form |
-| Client: `create` does not check the HTTP status (`store/generator.ts`) | A 409 or 404 body is added to the appointment list as if it were an appointment |
+| Client: `create` does not check the HTTP status (`store/generator.ts`) | A 409 or 404 body is added to the appointment list as if it were an appointment; it has no dates, so `AppointmentList` throws `RangeError: Invalid time value` and the page crashes (observed in dev mode) |
 | Client: availabilities are not reloaded after a booking | The booked availability stays on screen until the practitioner is selected again |
 | No integrity constraint between entities | Data written outside the API may reference a missing practitioner or patient; booking checks the patient, and an unknown practitioner has no availability (409) |
 | Only the booking errors `409` and `404` are `ProblemDetail`s | Other errors (`400`, `415`, ...) use the Spring Boot default error body, which has another shape |
 | Generation is not exposed over HTTP: it only runs at startup | Seed data rejected by BR-06 or BR-07 stops the application at startup (`Application run failed`) |
-| Field injection, except in `ProAvailabilityService` and `ProAppointmentService` | Harder to unit test |
-| `NotImplementedException` is unused | Dead code |
-| `HELP.md` generated by Spring Initializr, mentions MongoDB | Misleading |
-| Overlapping working hours are only detected at generation | Generation fails for that practitioner |
+| Overlapping time slots are only detected at generation | Generation fails for that practitioner |
 | Two simultaneous generations for one practitioner can store availabilities twice (measured) | No case today: generation only runs at startup |
-| All working hours and appointments of a practitioner are loaded | Cost grows with history; a real gain needs a date window, which generation does not take |
+| All time slots and appointments of a practitioner are loaded | Cost grows with history; a real gain needs a date window, which generation does not take |
 | `AvailabilityCalculator` relies on the `NOT NULL` dates instead of checking them | Called directly with a missing date, it fails with `NullPointerException` |

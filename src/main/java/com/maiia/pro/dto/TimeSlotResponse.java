@@ -5,7 +5,7 @@ import com.maiia.pro.entity.TimeSlot;
 import java.time.LocalDateTime;
 
 /**
- * Working hours of a practitioner as the API returns them. Same fields as the entity, which stays internal.
+ * A time slot of a practitioner as the API returns it.
  */
 public record TimeSlotResponse(Integer id, Integer practitionerId, LocalDateTime startDate, LocalDateTime endDate) {
 

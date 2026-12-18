@@ -5,7 +5,7 @@ import com.maiia.pro.entity.Appointment;
 import java.time.LocalDateTime;
 
 /**
- * An appointment as the API returns it. Same fields as the entity, which stays internal.
+ * An appointment as the API returns it.
  */
 public record AppointmentResponse(Integer id, Integer practitionerId, Integer patientId,
                                   LocalDateTime startDate, LocalDateTime endDate) {

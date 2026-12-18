@@ -12,7 +12,7 @@ A statement like "test results are the same as before the upgrade" must come fro
    | Commits | Build | JDK |
    |---|---|---|
    | `99f549f` (as delivered) | Gradle 6.7.1 | 11 (Gradle 6.7 does not start on JDK ≥ 16) |
-   | from `99bad35` (upgrade) | Gradle 9 | 21 |
+   | from `29d58ff` (upgrade) | Gradle 9 | 21 |
 2. Make sure the JDK exists: `ls /usr/lib/jvm`. If missing, install it (e.g. `apt-get install -y openjdk-11-jdk-headless`),
    then check the **default** `java -version` did not change.
 3. Check out the commit in a separate folder; the working copy is not touched:

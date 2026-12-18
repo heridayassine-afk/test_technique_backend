@@ -14,25 +14,12 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Computes the availabilities of a practitioner from their time slots and appointments.
- * Pure computation: no database, no Spring; the inputs are only read, never modified.
- * <ul>
- *     <li>A time slot or an appointment that does not end after it starts is rejected with
- *     {@link InvalidPeriodException}.</li>
- *     <li>Overlapping time slots are rejected with {@link OverlappingTimeSlotsException}.</li>
- *     <li>Each time slot is split into availabilities of the given duration. Every availability starts
- *     inside its time slot and lasts the full duration, so the last one may end after the time slot.</li>
- *     <li>A time slot starts no earlier than the end of the previous availability, so availabilities
- *     never overlap each other, even when time slots are adjacent or close.</li>
- *     <li>An availability never overlaps an appointment; the split resumes at the end
- *     of the appointment rather than at the next quarter hour.</li>
- * </ul>
- * All periods are half-open: {@code [start, end)}.
+ * Computes the availabilities of a practitioner from their time slots and appointments
+ * (rules BR-01 to BR-07: see docs/ARCHITECTURE.md). Pure computation, inputs are never modified.
+ * Periods are half-open: {@code [start, end)}.
  * <p>
- * The split uses a single cursor that never goes back in time, across all time slots. It always
- * terminates: each step either keeps an availability (the cursor moves forward by a positive duration,
- * towards the end of the time slot) or consumes a busy period, of which there are finitely many.
- * Cost: sorting, then one pass over time slots and appointments.
+ * A single cursor walks forward through all time slots. It terminates: each step either keeps
+ * an availability (the cursor moves forward) or consumes one of the finitely many busy periods.
  */
 public final class AvailabilityCalculator {
 
@@ -67,7 +54,7 @@ public final class AvailabilityCalculator {
         return availabilities;
     }
 
-    // --- invalid periods (BR-07) ---
+    // --- invalid periods ---
 
     private static void rejectInvalidPeriods(Integer practitionerId, List<TimeSlot> timeSlots,
                                              List<Appointment> appointments) {
@@ -89,7 +76,7 @@ public final class AvailabilityCalculator {
         return end.isAfter(start);
     }
 
-    // --- time slots (BR-06) ---
+    // --- time slots ---
 
     private static List<TimeSlot> sortByStart(List<TimeSlot> timeSlots) {
         return timeSlots.stream()
@@ -116,12 +103,12 @@ public final class AvailabilityCalculator {
         return second.getStartDate().isBefore(first.getEndDate());
     }
 
-    // --- splitting (BR-01, BR-03, BR-04) ---
+    // --- splitting ---
 
     /**
      * Where the split of a time slot starts: its own start, or where the split of the previous time slot
      * stopped if that is later. The split never goes back in time: the previous one may have stopped after
-     * its own time slot, at the end of an availability (BR-04) or of an appointment it jumped over (BR-03).
+     * its own time slot, at the end of an availability or of an appointment it jumped over.
      */
     private static LocalDateTime splitStart(TimeSlot timeSlot, Optional<LocalDateTime> previousStop) {
         return previousStop
@@ -136,7 +123,7 @@ public final class AvailabilityCalculator {
     /**
      * Splits a time slot from {@code from}: availabilities start before the end of the time slot
      * and always last {@link #availabilityDuration}. When a candidate overlaps a busy period,
-     * the split jumps to the end of that period (BR-03).
+     * the split jumps to the end of that period.
      */
     private Split splitTimeSlot(Integer practitionerId, TimeSlot timeSlot, LocalDateTime from,
                                 BusyPeriods busyPeriods) {
@@ -165,7 +152,7 @@ public final class AvailabilityCalculator {
                 .build();
     }
 
-    // --- appointments (BR-02, BR-03) ---
+    // --- appointments ---
 
     /** A half-open period {@code [start, end)}. */
     private record Period(LocalDateTime start, LocalDateTime end) {

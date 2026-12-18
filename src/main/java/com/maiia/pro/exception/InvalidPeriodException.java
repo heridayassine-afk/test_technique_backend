@@ -3,7 +3,7 @@ package com.maiia.pro.exception;
 import java.time.LocalDateTime;
 
 /**
- * Thrown when a time slot or an appointment does not end after it starts (BR-07):
+ * Thrown when a time slot or an appointment does not end after it starts:
  * such data is inconsistent, so generation fails instead of silently ignoring it.
  * Unchecked, so the surrounding transaction rolls back.
  */
