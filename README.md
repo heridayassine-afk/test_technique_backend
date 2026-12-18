@@ -1,9 +1,11 @@
 ## MAIIA - Backend Technical Test
 
+Technical documentation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
 ## Pre-Requisites
 - <span style="color:orange">Java 21</span>
 - Gradle (provided by the wrapper, `./gradlew`)
-- npm/yarn
+- <span style="color:orange">Node.js 16</span> and Yarn, for the frontend (Next.js 10 does not start on Node.js 17 or later)
 
 ## Backend
 The backend is a SpringBoot project using `Gradle`. You can open it in your favorite IDE and run it as a SpringBoot app through <span style="color:orange">Java 21</span>.
