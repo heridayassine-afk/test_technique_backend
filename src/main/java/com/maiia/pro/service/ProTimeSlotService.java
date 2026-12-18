@@ -12,6 +12,10 @@ public class ProTimeSlotService {
     @Autowired
     private TimeSlotRepository timeSlotRepository;
 
+    public List<TimeSlot> findAll() {
+        return timeSlotRepository.findAll();
+    }
+
     public List<TimeSlot> findByPractitionerId(Integer practitionerId) {
         return timeSlotRepository.findByPractitionerId(practitionerId);
     }

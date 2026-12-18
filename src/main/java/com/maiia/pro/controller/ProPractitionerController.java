@@ -1,6 +1,6 @@
 package com.maiia.pro.controller;
 
-import com.maiia.pro.entity.Practitioner;
+import com.maiia.pro.dto.PractitionerResponse;
 import com.maiia.pro.service.ProPractitionerService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +21,7 @@ public class ProPractitionerController {
 
     @Operation(summary = "Get practitioners")
     @GetMapping
-    public List<Practitioner> getPractitioners() {
-        return proPractitionerService.findAll();
+    public List<PractitionerResponse> getPractitioners() {
+        return proPractitionerService.findAll().stream().map(PractitionerResponse::from).toList();
     }
 }

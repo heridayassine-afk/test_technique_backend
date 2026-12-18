@@ -1,6 +1,6 @@
 package com.maiia.pro.controller;
 
-import com.maiia.pro.entity.Availability;
+import com.maiia.pro.dto.AvailabilityResponse;
 import com.maiia.pro.service.ProAvailabilityService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +18,7 @@ public class ProAvailabilityController {
 
     @Operation(summary = "Get availabilities by practitionerId")
     @GetMapping
-    public List<Availability> getAvailabilities(@RequestParam final Integer practitionerId) {
-        return proAvailabilityService.findByPractitionerId(practitionerId);
+    public List<AvailabilityResponse> getAvailabilities(@RequestParam final Integer practitionerId) {
+        return proAvailabilityService.findByPractitionerId(practitionerId).stream().map(AvailabilityResponse::from).toList();
     }
 }

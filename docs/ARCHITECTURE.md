@@ -22,8 +22,8 @@ A practitioner declares working hours (`TimeSlot`). The API splits them into boo
 ```mermaid
 flowchart LR
     A[Working hours<br/>TimeSlot] -->|split| B[Availability]
-    B -->|booking| C[Appointment]
-    C -->|recompute| B
+    B -->|booking removes it| C[Appointment]
+    C -->|left out at generation| B
 ```
 
 Stack: Java 21, Spring Boot 4.2 (Web MVC, Data JPA), in-memory H2, Lombok, springdoc-openapi; client in Next.js 10 (Node.js 16).
@@ -36,16 +36,17 @@ At startup, `CommandLineStartupRunner` creates 5 patients and 5 practitioners wi
 
 ## 2. Code organization
 
-Root package `com.maiia.pro`. A controller only talks to a service; a service may use several repositories.
+Root package `com.maiia.pro`. A controller only talks to a service; a service may use several repositories. Services return entities; controllers convert them to response DTOs, so JPA entities never reach the JSON.
 
 | Package | Content |
 |---|---|
-| `controller` | REST controllers, all `@CrossOrigin` for the client |
+| `controller` | REST controllers, all `@CrossOrigin` for the client; `ApiExceptionHandler` turns booking errors into HTTP responses |
 | `service` | Business services; `AvailabilityCalculator`, the availability computation, with no Spring or database dependency |
 | `repository` | Spring Data repositories (`ListCrudRepository<X, Integer>`), queries derived from method names |
 | `entity` | JPA entities (Lombok `@Data`, `@Builder`) |
+| `dto` | Records exchanged with the client: `AppointmentRequest` (validated body of `POST /appointments`); one `…Response` per resource (`Appointment`, `Availability`, `TimeSlot`, `Patient`, `Practitioner`), same fields as the entity, built with `from(entity)` |
 | `configuration` | `CommandLineStartupRunner` (seed data), `AvailabilityConfiguration` (builds the calculator from the configuration) |
-| `exception` | `OverlappingTimeSlotsException`, `InvalidPeriodException` |
+| `exception` | `OverlappingTimeSlotsException`, `InvalidPeriodException` (generation); `SlotUnavailableException`, `PatientNotFoundException` (booking) |
 
 Configuration (`application.properties`): in-memory H2 database `jdbc:h2:mem:maiia`, recreated on every start; `maiia.availability.duration` (`PT15M`), the duration of an availability.
 
@@ -98,14 +99,34 @@ JSON, dates in ISO 8601 (`2021-02-08T08:00:00`). Interactive documentation: `/sw
 | `GET` | `/availabilities?practitionerId={id}` | Stored availabilities of a practitioner (no recomputation) | Available |
 | `GET` | `/appointments` | List appointments | Available |
 | `GET` | `/appointments/{practitionerId}` | Appointments of a practitioner | Available |
-| `POST` | `/appointments` | Create an appointment | Not implemented |
-| `GET` | `/timeslots` | List working hours | Not implemented |
+| `POST` | `/appointments` | Book an availability (see below) | Available |
+| `GET` | `/timeslots` | List working hours; `?practitionerId={id}` keeps those of one practitioner | Available |
 
-Body the client sends to `POST /appointments` (the dates of the chosen availability):
+### Booking: `POST /appointments`
+
+Body sent by the client (the dates of the chosen availability):
 
 ```json
 { "practitionerId": 2, "patientId": 1, "startDate": "2021-02-08T08:00:00", "endDate": "2021-02-08T08:15:00" }
 ```
+
+`ProAppointmentService.book` runs in one transaction:
+
+1. the patient must exist;
+2. the dates must be exactly those of a stored availability of the practitioner (same start, same end);
+3. that availability is deleted, and only that one: the other availabilities are not recomputed;
+4. the appointment is stored and returned.
+
+The delete returns the number of rows removed. If it is 0, another booking took the availability after it was read, and the request is refused. With two threads booking the same availability 50 times, this check gave 0 double bookings; without it, 47 of 50 were double-booked (temporary test, not kept).
+
+| Case | Response |
+|---|---|
+| Booked | `201` with the appointment (`id`, `practitionerId`, `patientId`, `startDate`, `endDate`) |
+| No availability with these exact dates (shifted start or end, other practitioner, already booked) | `409`, `ProblemDetail` |
+| Unknown patient | `404`, `ProblemDetail` |
+| Missing field, malformed JSON or date | `400`, Spring Boot default error body |
+
+The `409` and `404` errors follow RFC 9457 (`ProblemDetail`): `{"title": "Conflict", "status": 409, "detail": "Practitioner 1 has no availability [2021-02-08T08:00, 2021-02-08T08:15)"}`.
 
 ---
 
@@ -148,6 +169,10 @@ Examples, for working hours from 11:00 to 12:00 (from the reference tests):
 | `service/ProAvailabilityServiceAdditionalTest` | Integration (H2) | What depends on the database: storage, regeneration, rejected generation keeps the previous availabilities, other practitioners, invalid appointment rejected end to end |
 | `service/ProAvailabilityDurationConfigurationTest` | Integration (own H2 database) | The duration comes from the configuration |
 | `repository/RequiredDatesTest` | Integration (H2) | Working hours and appointments without dates cannot be stored |
+| `controller/ProAppointmentControllerTest` | HTTP (MockMvc, H2) | Booking: 201 and only the booked availability removed, 409 cases, 404 unknown patient, 400 missing field, JSON of the `GET /appointments` endpoints |
+| `controller/ProTimeSlotControllerTest` | HTTP (MockMvc, H2) | `GET /timeslots`, with and without `practitionerId` |
+| `controller/ProAvailabilityControllerTest` | HTTP (MockMvc, H2) | JSON of `GET /availabilities` |
+| `controller/ProReferenceDataControllerTest` | HTTP (MockMvc, H2) | JSON of `GET /patients` and `GET /practitioners` |
 | `service/ProReferenceDataServiceTest` | Integration (H2) | Lookup of practitioners and patients |
 | `ProApplicationTests` | Integration | Spring context startup |
 
@@ -157,13 +182,15 @@ Examples, for working hours from 11:00 to 12:00 (from the reference tests):
 
 | Limitation | Impact |
 |---|---|
-| No `POST /appointments` | Appointments cannot be booked |
-| No `GET /timeslots` | The client's *Time slots* page stays empty |
 | The client never loads existing appointments | Only appointments created during the session are shown |
 | The last availability may end after its working hours (BR-04) | A booking may run into a break, by up to 14 min |
-| No integrity constraint between entities | An appointment may reference a non-existent practitioner or patient |
-| No input validation or centralized error handling | Errors come back as 500 without a usable message |
-| Field injection, except in `ProAvailabilityService` | Harder to unit test |
+| Client: the availability buttons have no `type="button"` (`AvailabilityField.tsx`) | Clicking an availability submits the form |
+| Client: `create` does not check the HTTP status (`store/generator.ts`) | A 409 or 404 body is added to the appointment list as if it were an appointment |
+| Client: availabilities are not reloaded after a booking | The booked availability stays on screen until the practitioner is selected again |
+| No integrity constraint between entities | Data written outside the API may reference a missing practitioner or patient; booking checks the patient, and an unknown practitioner has no availability (409) |
+| Only the booking errors `409` and `404` are `ProblemDetail`s | Other errors (`400`, `415`, ...) use the Spring Boot default error body, which has another shape |
+| Generation is not exposed over HTTP: it only runs at startup | Seed data rejected by BR-06 or BR-07 stops the application at startup (`Application run failed`) |
+| Field injection, except in `ProAvailabilityService` and `ProAppointmentService` | Harder to unit test |
 | `NotImplementedException` is unused | Dead code |
 | `HELP.md` generated by Spring Initializr, mentions MongoDB | Misleading |
 | Overlapping working hours are only detected at generation | Generation fails for that practitioner |

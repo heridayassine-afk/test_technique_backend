@@ -29,6 +29,8 @@ Architecture, API, business rules (`BR-xx`) and known limitations: [docs/ARCHITE
 ## Conventions
 
 - Availability computation lives in `AvailabilityCalculator` (pure, no Spring); `ProAvailabilityService` reads, computes, then replaces the stored availabilities.
+- Services return entities (the reference test reads `Availability` from the service); controllers convert them with `XxxResponse.from(entity)`.
+- Booking errors are `ProblemDetail`s mapped in `ApiExceptionHandler`.
 
 ## Known pitfalls
 
