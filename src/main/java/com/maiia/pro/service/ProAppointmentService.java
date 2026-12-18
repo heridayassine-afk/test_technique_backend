@@ -12,7 +12,7 @@ public class ProAppointmentService {
     @Autowired
     private AppointmentRepository appointmentRepository;
 
-    public Appointment find(String appointmentId) {
+    public Appointment find(Integer appointmentId) {
         return appointmentRepository.findById(appointmentId).orElseThrow();
     }
 
